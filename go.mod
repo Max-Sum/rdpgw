@@ -29,8 +29,8 @@ require (
 	github.com/thought-machine/go-flags v1.6.3
 	github.com/wrouesnel/go.connect-proxy-scheme v0.0.0-20240822095422-f6d0c8f327b9
 	golang.org/x/crypto v0.36.0
-	golang.org/x/oauth2 v0.27.0
 	golang.org/x/net v0.38.0
+	golang.org/x/oauth2 v0.27.0
 	google.golang.org/grpc v1.62.1
 	google.golang.org/protobuf v1.33.0
 )

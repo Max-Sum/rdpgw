@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"github.com/bolkedebruin/rdpgw/cmd/auth/config"
-	"github.com/bolkedebruin/rdpgw/cmd/auth/database"
 	"github.com/bolkedebruin/rdpgw/cmd/auth/ntlm"
 	"github.com/bolkedebruin/rdpgw/shared/auth"
 	"log"
@@ -16,13 +14,12 @@ type AuthServiceImpl struct {
 	ntlm *ntlm.NTLMAuth
 }
 
-var conf config.Configuration
 var _ auth.AuthenticateServer = (*AuthServiceImpl)(nil)
 
-func NewAuthService(serviceName string, database database.Database) auth.AuthenticateServer {
+func NewAuthService(serviceName string) auth.AuthenticateServer {
 	s := &AuthServiceImpl{
 		serviceName: serviceName,
-		ntlm: ntlm.NewNTLMAuth(database),
+		ntlm: ntlm.NewNTLMAuth(),
 	}
 	return s
 }

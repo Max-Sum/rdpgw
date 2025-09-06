@@ -3,12 +3,10 @@ package ntlm
 import (
         "encoding/base64"
         "errors"
-	"github.com/bolkedebruin/rdpgw/cmd/auth/database"
 	"github.com/bolkedebruin/rdpgw/shared/auth"
         "github.com/patrickmn/go-cache"
         "github.com/m7913d/go-ntlm/ntlm"
 	"fmt"
-	"log"
         "time"
 )
 
@@ -26,14 +24,11 @@ type NTLMAuth struct {
         DnsServerName string // e.g. example1.example.com
         DnsDomainName string // e.g. example.com
         DnsTreeName string // e.g. example.com
-        
-        Database database.Database
 }
 
-func NewNTLMAuth (database database.Database) (*NTLMAuth) {
+func NewNTLMAuth () (*NTLMAuth) {
 	return &NTLMAuth{
                 contextCache: cache.New(cacheExpiration, cleanupInterval),
-                Database: database,
         }
 }
 
@@ -86,16 +81,6 @@ func (c *ntlmContext) Authenticate(authorisationEncoded string, r *auth.NtlmResp
 		return errors.New(fmt.Sprintf("Failed to decode NTLM Authorisation header: %s", err))
         }
 
-        nm, err := ntlm.ParseNegotiateMessage(authorisation)
-        if err == nil {
-		return c.negotiate(nm, r)
-        }
-        if (nm != nil && nm.MessageType == 1) {
-		return errors.New(fmt.Sprintf("Failed to parse NTLM Authorisation header: %s", err))
-        } else if c.session == nil {
-		return errors.New(fmt.Sprintf("New NTLM auth sequence should start with negotioate request"))
-        }
-
         am, err := ntlm.ParseAuthenticateMessage(authorisation, 2)
         if err == nil {
 		return c.authenticate(am, r)
@@ -104,55 +89,8 @@ func (c *ntlmContext) Authenticate(authorisationEncoded string, r *auth.NtlmResp
 	return errors.New(fmt.Sprintf("Failed to parse NTLM Authorisation header: %s", err))
 }
 
-func (c *ntlmContext) negotiate(nm *ntlm.NegotiateMessage, r *auth.NtlmResponse) (error) {
-        session, err := ntlm.CreateServerSession(ntlm.Version2, ntlm.ConnectionOrientedMode)
-
-        if err != nil {
-                c.session = nil;
-		return errors.New(fmt.Sprintf("Failed to create NTLM server session: %s", err))
-        }
-
-        c.session = session
-	c.session.SetRequireNtHash(true)
-        c.session.SetDomainName(c.h.DomainName)
-        c.session.SetComputerName(c.h.ServerName)
-        c.session.SetDnsDomainName(c.h.DnsDomainName)
-        c.session.SetDnsComputerName(c.h.DnsServerName)
-        c.session.SetDnsTreeName(c.h.DnsTreeName)
-
-        err = c.session.ProcessNegotiateMessage(nm)
-        if err != nil {
-		return errors.New(fmt.Sprintf("Failed to process NTLM negotiate message: %s", err))
-        }
-
-        cm, err := c.session.GenerateChallengeMessage()
-        if err != nil {
-		return errors.New(fmt.Sprintf("Failed to generate NTLM challenge message: %s", err))
-	}
-
-	r.NtlmMessage = base64.StdEncoding.EncodeToString(cm.Bytes())
-	return nil
-}
-
 func (c *ntlmContext) authenticate(am *ntlm.AuthenticateMessage, r *auth.NtlmResponse) (error) {
-        if c.session == nil {
-		return errors.New(fmt.Sprintf("NTLM Authenticate requires active session: first call negotioate"))
-        }
-        
         username := am.UserName.String()
-        password := c.h.Database.GetPassword (username)
-        if password == "" {
-		log.Printf("NTLM: unknown username specified: %s", username)
-		return nil
-        }
-        
-        c.session.SetUserInfo(username,password,"")
-
-        err := c.session.ProcessAuthenticateMessage(am)
-        if err != nil {
-		log.Printf("Failed to process NTLM authenticate message: %s", err)
-		return nil
-        }
 
 	r.Authenticated = true
 	r.Username = username

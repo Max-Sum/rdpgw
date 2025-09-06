@@ -5,8 +5,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"github.com/bolkedebruin/rdpgw/cmd/auth/config"
-	"github.com/bolkedebruin/rdpgw/cmd/auth/database"
 	"github.com/bolkedebruin/rdpgw/shared/auth"
 	"github.com/thought-machine/go-flags"
 	"google.golang.org/grpc"
@@ -22,7 +20,6 @@ const (
 var opts struct {
         ServiceName string `short:"n" long:"name" default:"rdpgw" description:"the PAM service name to use"`
         SocketAddr  string `short:"s" long:"socket" default:"127.0.0.1:3000" description:"the location of the socket"`
-        ConfigFile string `short:"c" long:"conf" default:"rdpgw-auth.yaml" description:"users config file for NTLM (yaml)"`
 }
 
 
@@ -39,8 +36,6 @@ func main() {
 		return
 	}
 
-	conf = config.Load(opts.ConfigFile)
-
 	log.Printf("Starting auth server on %s", opts.SocketAddr)
 	cleanup := func() {
 		if _, err := os.Stat(opts.SocketAddr); err == nil {
@@ -56,8 +51,7 @@ func main() {
 		log.Fatal(err)
 	}
 	server := grpc.NewServer()
-	db := database.NewConfig(conf.Users)
-	service := NewAuthService(opts.ServiceName, db)
+	service := NewAuthService(opts.ServiceName)
 	auth.RegisterAuthenticateServer(server, service)
 	server.Serve(listener)
 }
